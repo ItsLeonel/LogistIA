@@ -1,5 +1,7 @@
 # LogistIA · Intelligent logistics automation
 
+[![LogistIA quality checks](https://github.com/ItsLeonel/LogistIA/actions/workflows/quality.yml/badge.svg?branch=main)](https://github.com/ItsLeonel/LogistIA/actions/workflows/quality.yml)
+
 **From natural-language orders to validated inventory operations — orchestrated with n8n.**
 
 LogistIA is a collaborative software engineering project that turns incoming Telegram messages into structured logistics orders, checks product availability, records them in SQLite and returns an operational response. It combines low-code orchestration, deterministic business rules and a local LLM without giving the model direct write access to inventory.
