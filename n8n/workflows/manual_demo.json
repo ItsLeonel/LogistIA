@@ -1,0 +1,84 @@
+{
+  "name": "LogistIA | Manual API demo",
+  "active": false,
+  "nodes": [
+    {
+      "name": "Run demo",
+      "id": "89f997f6-9672-52a0-83aa-4f55dbda49be",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Synthetic order",
+      "id": "332d351c-ecd6-5e7b-8727-b7d746a7124b",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{message:'DemoTech necesita 2 laptops Lenovo en Cumbayá urgente'}}];"
+      }
+    },
+    {
+      "name": "Create demo order",
+      "id": "d121005c-e787-564c-98bb-24db41117c97",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "url": "http://api:8000/api/orders",
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 45000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      }
+    }
+  ],
+  "connections": {
+    "Run demo": {
+      "main": [
+        [
+          {
+            "node": "Synthetic order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Synthetic order": {
+      "main": [
+        [
+          {
+            "node": "Create demo order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  },
+  "pinData": {},
+  "tags": []
+}

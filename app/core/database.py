@@ -1,12 +1,15 @@
 import sqlite3
 import json
+import os
+from contextlib import closing
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
-DB_PATH = BASE_DIR / "data" / "logistiai.db"
+DB_PATH = Path(os.getenv("LOGISTIA_DB_PATH", str(BASE_DIR / "data" / "logistiai.db")))
 
 def get_connection():
-    conn = sqlite3.connect(DB_PATH)
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(DB_PATH, timeout=15)
 
     conn.row_factory = sqlite3.Row 
 
@@ -18,6 +21,26 @@ def init_db() -> None:
     conn = get_connection()
     cursor = conn.cursor()
 
+    cursor.executescript("""
+        CREATE TABLE IF NOT EXISTS productos (
+            id INTEGER PRIMARY KEY, sku TEXT NOT NULL UNIQUE,
+            nombre TEXT NOT NULL, categoria TEXT NOT NULL, activo INTEGER DEFAULT 1
+        );
+        CREATE TABLE IF NOT EXISTS inventario (
+            producto_id INTEGER PRIMARY KEY REFERENCES productos(id),
+            stock INTEGER NOT NULL CHECK(stock >= 0),
+            stock_minimo INTEGER NOT NULL CHECK(stock_minimo >= 0)
+        );
+        CREATE TABLE IF NOT EXISTS usuarios (
+            id INTEGER PRIMARY KEY, telegram_id TEXT NOT NULL UNIQUE,
+            nombre TEXT NOT NULL, rol TEXT NOT NULL, activo INTEGER DEFAULT 1,
+            zona TEXT, direccion TEXT, maps_url TEXT
+        );
+        CREATE TABLE IF NOT EXISTS automation_events (
+            event_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL,
+            response_json TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
     # Tabla orders
     cursor.execute("""
     CREATE TABLE IF NOT EXISTS orders (
@@ -104,13 +127,18 @@ def init_db() -> None:
             VALUES (?, ?, ?, ?, ?)
         """, zonas)
 
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(estado)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_order_products_order ON order_products(order_id)")
     conn.commit()
     conn.close()
 
 
-def save_order(order: dict) -> dict:
+def save_order(order: dict, connection=None) -> dict:
 
-    conn = get_connection()
+    if connection is None:
+        with closing(get_connection()) as conn, conn:
+            return save_order(order, conn)
+    conn = connection
     cursor = conn.cursor()
 
     cursor.execute("""
@@ -159,9 +187,6 @@ def save_order(order: dict) -> dict:
             producto.get("cantidad"),
             producto.get("unidad")
         ))
-
-    conn.commit()
-    conn.close()
 
     return {
         "id": order_id,

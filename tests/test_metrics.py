@@ -1,11 +1,12 @@
 import argparse
+import os
 import json
 import time
 from pathlib import Path
 
 import requests
 
-API_URL = "http://127.0.0.1:8000/api/orders"
+API_URL = os.getenv("LOGISTIAI_API_URL", "http://127.0.0.1:8000") + "/api/orders"
 
 
 def calcular_tasa_exito(casos_exitosos: int, total_casos: int) -> float:
@@ -142,7 +143,7 @@ def main():
         inicio = time.time()
 
         try:
-            response = requests.post(API_URL, json=payload, timeout=90)
+            response = requests.post(API_URL, json=payload, headers={"X-API-Key": os.getenv("LOGISTIA_API_KEY", "")}, timeout=90)
             tiempo = round(time.time() - inicio, 2)
 
             try:

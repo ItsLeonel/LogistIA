@@ -10,7 +10,7 @@ class ProductSchema(BaseModel):
 
 
 class OrderRequestSchema(BaseModel):
-    message: str = Field(..., min_length=5)
+    message: str = Field(..., min_length=5, max_length=2000)
 
 
 class OrderResponseSchema(BaseModel):
@@ -18,7 +18,7 @@ class OrderResponseSchema(BaseModel):
     telefono: Optional[str] = None
     zona: Optional[str] = None
     direccion: Optional[str] = None
-    productos: List[ProductSchema] = []
+    productos: List[ProductSchema] = Field(default_factory=list)
     urgencia: Optional[str] = "media"
     hora_limite: Optional[str] = None
     observaciones: Optional[str] = None
@@ -26,6 +26,9 @@ class OrderResponseSchema(BaseModel):
     score_prioridad: Optional[int] = None
     id: Optional[int] = None
     errores: Optional[List[str]] = None
+    extraction_source: str | None = None
+    extraction_latency_ms: float | None = None
+    replayed: bool = False
 
 
 class RouteStopSchema(BaseModel):
@@ -40,7 +43,7 @@ class RouteSchema(BaseModel):
     fallback_used: bool
     total_distance_km: float
     total_time_min: int
-    stops: List[RouteStopSchema] = []
+    stops: List[RouteStopSchema] = Field(default_factory=list)
 
 
 class DispatchResponseSchema(BaseModel):

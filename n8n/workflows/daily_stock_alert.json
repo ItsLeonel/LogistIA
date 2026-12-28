@@ -1,0 +1,122 @@
+{
+  "name": "LogistIA | Daily low-stock alert",
+  "active": false,
+  "nodes": [
+    {
+      "name": "Daily 08 Quito",
+      "id": "b556e41c-5034-5b03-9272-c169cc7a5f39",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Fetch stock alerts",
+      "id": "a5b31057-2e4e-54dc-81c8-b0b0f326108d",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "url": "http://api:8000/api/automation/stock-alerts",
+        "method": "GET",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 45000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1200
+    },
+    {
+      "name": "Only when stock is low",
+      "id": "4fbd801b-518b-5d5d-9365-728bc562df9c",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().filter(i => i.json.alert_count > 0);"
+      }
+    },
+    {
+      "name": "Notify warehouse",
+      "id": "cfe0b383-289e-559d-831c-e2acef7bcfd6",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "chatId": "REPLACE_WITH_WAREHOUSE_PRIVATE_CHAT_ID",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Daily 08 Quito": {
+      "main": [
+        [
+          {
+            "node": "Fetch stock alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch stock alerts": {
+      "main": [
+        [
+          {
+            "node": "Only when stock is low",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only when stock is low": {
+      "main": [
+        [
+          {
+            "node": "Notify warehouse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "timezone": "America/Guayaquil"
+  },
+  "pinData": {},
+  "tags": []
+}

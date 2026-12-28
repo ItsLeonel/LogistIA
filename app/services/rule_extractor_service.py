@@ -1,4 +1,5 @@
 import re
+from app.services.llm_service import replace_number_words
 
 def normalize_zone(zone: str | None) -> str | None:
     if not zone:
@@ -15,7 +16,7 @@ def normalize_zone(zone: str | None) -> str | None:
 
     return replacements.get(clean, clean)
 def extract_order_with_rules(message: str) -> dict:
-    text = message.strip()
+    text = replace_number_words(message.strip()).rstrip(".!")
 
     urgency = "media"
     lower = text.lower()
@@ -56,7 +57,11 @@ def extract_order_with_rules(message: str) -> dict:
     )
 
     if client_match:
-        client = client_match.group(1).strip()
+        client = re.sub(r"^(?:El cliente|La cliente|Cliente)\s+", "", client_match.group(1), flags=re.I).strip()
+        if not zone:
+            embedded = re.search(r"^(.+?)\s+de\s+(.+)$", client, re.I)
+            if embedded:
+                client, zone = embedded.group(1), normalize_zone(embedded.group(2))
 
     product_text = text
 
@@ -68,6 +73,11 @@ def extract_order_with_rules(message: str) -> dict:
     )
 
     product_text = re.sub(
+        r"^(?:necesito|quiero|pido|solicito|requiero|enviame|envíame|mandame|mándame)\s+",
+        "", product_text, flags=re.I,
+    )
+
+    product_text = re.sub(
         r"\b(?:en|sector|zona|barrio)\s+[A-Za-zÁÉÍÓÚáéíóúÑñ\s]+?(?:\s+urgente|\s+hoy|\s+inmediato|$)",
         "",
         product_text,
@@ -75,7 +85,7 @@ def extract_order_with_rules(message: str) -> dict:
     )
 
     product_text = re.sub(
-        r"\b(urgente|hoy|inmediato|rápido|rapido)\b",
+        r"\b(urgente|hoy|inmediato|rápido|rapido|sin prisa|próxima semana|proxima semana)\b",
         "",
         product_text,
         flags=re.IGNORECASE
@@ -84,17 +94,19 @@ def extract_order_with_rules(message: str) -> dict:
     parts = re.split(r"\s+y\s+|,\s*", product_text)
 
     products = []
+    incomplete = False
 
     for part in parts:
         part = part.strip()
 
-        match = re.search(r"(\d+)\s+(.+)", part)
+        match = re.fullmatch(r"\s*(\d+)\s+(.+)", part)
 
         if not match:
+            incomplete = True
             continue
 
         quantity = int(match.group(1))
-        name = match.group(2).strip()
+        name = match.group(2).strip(" .!;")
 
         products.append({
             "nombre": name,
@@ -116,5 +128,6 @@ def extract_order_with_rules(message: str) -> dict:
             if client and zone and products
             else "pendiente_datos"
         ),
-        "errores": None
+        "errores": None,
+        "parse_incomplete": incomplete
     }

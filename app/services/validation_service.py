@@ -1,27 +1,28 @@
-# revisa si el pedido tiene datos mínimos
+"""Deterministic validation before any inventory mutation."""
+import math
+
 
 def validate_order(order: dict) -> tuple[bool, list[str]]:
     errors = []
-
-    if not order.get("cliente"):
-        errors.append("Falta cliente")
-
-    if not order.get("zona"):
-        errors.append("Falta zona")
-
-    productos = order.get("productos", [])
-
-    if not productos:
+    if order.get("parse_incomplete"):
+        errors.append("Texto de productos parcialmente interpretado; requiere revisión")
+    for field in ("cliente", "zona"):
+        if not isinstance(order.get(field), str) or not order[field].strip():
+            errors.append(f"Falta {field}")
+    products = order.get("productos")
+    if not isinstance(products, list) or not products:
         errors.append("Faltan productos")
-
-    for product in productos:
-        if not product.get("nombre"):
+        products = []
+    for product in products:
+        if not isinstance(product, dict):
+            errors.append("Producto inválido")
+            continue
+        if not isinstance(product.get("nombre"), str) or not product["nombre"].strip():
             errors.append("Falta nombre del producto")
-
-        if not product.get("cantidad"):
-            errors.append("Falta cantidad del producto")
-
+        quantity = product.get("cantidad")
+        if (not isinstance(quantity, (int, float)) or isinstance(quantity, bool)
+                or not math.isfinite(quantity) or quantity <= 0 or quantity % 1):
+            errors.append("Cantidad debe ser un entero positivo")
         if not product.get("unidad"):
             errors.append("Falta unidad del producto")
-
-    return len(errors) == 0, errors
+    return not errors, errors

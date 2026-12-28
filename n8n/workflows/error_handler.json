@@ -1,0 +1,79 @@
+{
+  "name": "LogistIA | Automation error handler",
+  "active": false,
+  "nodes": [
+    {
+      "name": "Error Trigger",
+      "id": "7364466f-c660-51e5-8207-4c4443346eb8",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "name": "Sanitize incident",
+      "id": "bf596666-4e94-5cf7-a8d1-478ee18eb896",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "jsCode": "return $input.all().map(({json:e}) => ({json:{\n  message:'LogistIA: workflow failure. Workflow: '+(e.workflow?.name || 'unknown')+\n    '. Execution: '+(e.execution?.id || 'unknown')+'. Review n8n securely.'\n}}));"
+      }
+    },
+    {
+      "name": "Notify operator",
+      "id": "79696f93-c0e9-5b2d-8101-bd596807b876",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "chatId": "REPLACE_WITH_OPERATOR_PRIVATE_CHAT_ID",
+        "text": "={{ $json.message }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Sanitize incident",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sanitize incident": {
+      "main": [
+        [
+          {
+            "node": "Notify operator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  },
+  "pinData": {},
+  "tags": []
+}

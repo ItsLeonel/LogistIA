@@ -1,9 +1,9 @@
-import sqlite3
+import math
+from contextlib import closing
+from app.core.database import get_connection
 import re
-from pathlib import Path
 from difflib import SequenceMatcher
 
-DB_PATH = Path("data/logistiai.db")
 
 
 def _normalize(text: str) -> str:
@@ -92,108 +92,64 @@ def _similarity(a: str, b: str) -> float:
     )
 
 
-def find_product_by_name(product_name: str) -> dict | None:
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-
-    try:
-        cursor = conn.cursor()
-        cursor.execute("""
-            SELECT 
-                p.id,
-                p.sku,
-                p.nombre,
-                p.categoria,
-                i.stock,
-                i.stock_minimo
-            FROM productos p
-            JOIN inventario i ON p.id = i.producto_id
-            WHERE p.activo = 1
-        """)
-
-        products = [dict(row) for row in cursor.fetchall()]
-
-        best_match = None
-        best_score = 0.0
-
-        for product in products:
-            score_nombre = _similarity(product_name, product["nombre"])
-            score_sku = _similarity(product_name, product["sku"] or "")
-            score = max(score_nombre, score_sku)
-
-            if score > best_score:
-                best_score = score
-                best_match = product
-
-        if best_score < 0.78:
-            return None
-
-        return best_match
-
-    finally:
-        conn.close()
+def find_product_by_name(product_name: str, conn) -> dict | None:
+    rows = conn.execute("""
+        SELECT p.id, p.sku, p.nombre, p.categoria, i.stock, i.stock_minimo
+        FROM productos p JOIN inventario i ON p.id = i.producto_id
+        WHERE p.activo = 1
+    """).fetchall()
+    ranked = sorted(
+        [(max(_similarity(product_name, row["nombre"]),
+              _similarity(product_name, row["sku"])), dict(row)) for row in rows],
+        key=lambda pair: pair[0], reverse=True,
+    )
+    if not ranked or ranked[0][0] < 0.78:
+        return None
+    # Never silently choose between equally plausible catalog entries.
+    if len(ranked) > 1 and ranked[0][0] - ranked[1][0] < 0.04:
+        return None
+    return ranked[0][1]
 
 
-def validate_inventory(order_products: list[dict]) -> list[str]:
-    errors = []
-
+def reserve_inventory(order_products: list[dict], conn) -> list[str]:
+    """Validate the aggregate and reserve inside the caller's transaction."""
+    errors, totals, products = [], {}, {}
     for item in order_products:
-        product_name = item.get("nombre")
-        quantity = item.get("cantidad")
-
-        if not product_name:
-            errors.append("Producto sin nombre")
+        name, quantity = item.get("nombre"), item.get("cantidad")
+        if (not isinstance(quantity, (int, float)) or isinstance(quantity, bool)
+                or not math.isfinite(quantity) or quantity <= 0 or quantity % 1):
+            errors.append(f"Cantidad inválida para {name}: debe ser un entero positivo.")
             continue
-
-        if quantity is None:
-            errors.append(f"Falta cantidad para {product_name}")
+        product = find_product_by_name(name or "", conn)
+        if not product:
+            errors.append(f"Producto no registrado o ambiguo: {name}")
             continue
+        pid = product["id"]
+        products[pid] = product
+        totals[pid] = totals.get(pid, 0) + int(quantity)
+    for pid, requested in totals.items():
+        product = products[pid]
+        if requested > product["stock"]:
+            errors.append(f"Stock insuficiente para {product['nombre']}. "
+                          f"Solicitado: {requested}. Disponible: {product['stock']}.")
+    if errors:
+        return errors
+    for pid, requested in totals.items():
+        result = conn.execute(
+            "UPDATE inventario SET stock=stock-? WHERE producto_id=? AND stock>=?",
+            (requested, pid, requested),
+        )
+        if result.rowcount != 1:
+            raise RuntimeError("Inventory changed during reservation")
+    return []
 
-        inventory_product = find_product_by_name(product_name)
 
-        if not inventory_product:
-            errors.append(f"Producto no registrado en inventario: {product_name}")
-            continue
-
-        if int(quantity) > int(inventory_product["stock"]):
-            errors.append(
-                f"Stock insuficiente para {inventory_product['nombre']}. "
-                f"Solicitado: {int(quantity)}. "
-                f"Disponible: {inventory_product['stock']}."
-            )
-
-    return errors
-
-
-def decrease_inventory(order_products: list[dict]) -> None:
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-
-    try:
-        cursor = conn.cursor()
-
-        for item in order_products:
-            product_name = item.get("nombre")
-            quantity = item.get("cantidad")
-
-            if not product_name or quantity is None:
-                continue
-
-            inventory_product = find_product_by_name(product_name)
-
-            if not inventory_product:
-                continue
-
-            cursor.execute(
-                """
-                UPDATE inventario
-                SET stock = stock - ?
-                WHERE producto_id = ?
-                """,
-                (int(quantity), inventory_product["id"]),
-            )
-
-        conn.commit()
-
-    finally:
-        conn.close()
+def list_inventory() -> list[dict]:
+    with closing(get_connection()) as conn:
+        rows = conn.execute("""
+            SELECT p.id, p.sku, p.nombre, p.categoria, i.stock, i.stock_minimo
+            FROM inventario i JOIN productos p ON p.id = i.producto_id
+            WHERE p.activo = 1 ORDER BY p.categoria, p.nombre
+        """)
+        return [dict(row) | {"stock_bajo": row["stock"] <= row["stock_minimo"]}
+                for row in rows]

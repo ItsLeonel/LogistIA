@@ -1,0 +1,47 @@
+services:
+  api:
+    build: .
+    environment:
+      LOGISTIA_API_KEY: ${LOGISTIA_API_KEY:?Set LOGISTIA_API_KEY in .env}
+      LOGISTIA_DB_PATH: /opt/logistia/data/logistiai.db
+      LLM_ENABLED: ${LLM_ENABLED:-true}
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      ROUTING_PROVIDER: ${ROUTING_PROVIDER:-LOCAL}
+      ORS_API_KEY: ${ORS_API_KEY:-}
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: [logistia_data:/opt/logistia/data]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+  ollama:
+    image: ollama/ollama:latest
+    volumes: [ollama_models:/root/.ollama]
+  dashboard:
+    build: .
+    command: ["streamlit", "run", "app.py", "--server.address=0.0.0.0"]
+    environment:
+      LOGISTIAI_API_URL: http://api:8000
+      LOGISTIA_API_KEY: ${LOGISTIA_API_KEY:?Set LOGISTIA_API_KEY}
+    ports: ["127.0.0.1:8501:8501"]
+    depends_on:
+      api:
+        condition: service_healthy
+  n8n:
+    image: n8nio/n8n:2
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?Set N8N_ENCRYPTION_KEY}
+      WEBHOOK_URL: ${WEBHOOK_URL:-http://localhost:5678/}
+      GENERIC_TIMEZONE: America/Guayaquil
+      TZ: America/Guayaquil
+    ports: ["127.0.0.1:5678:5678"]
+    volumes: [n8n_data:/home/node/.n8n]
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  logistia_data:
+  ollama_models:
+  n8n_data:

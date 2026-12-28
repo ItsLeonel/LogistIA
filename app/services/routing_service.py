@@ -162,6 +162,7 @@ def get_route(origin_zone: str, destination_zones: list[str]) -> dict:
     methods_used = []
     fallback_used = False
 
+    provider = os.getenv("ROUTING_PROVIDER", "AUTO").upper()
     for destination_zone in destination_zones:
         origin_coords = get_zone_coordinates(current_zone)
         destination_coords = get_zone_coordinates(destination_zone)
@@ -170,6 +171,8 @@ def get_route(origin_zone: str, destination_zones: list[str]) -> dict:
             if not origin_coords or not destination_coords:
                 raise ValueError("Zona sin coordenadas configuradas")
 
+            if provider not in {"AUTO", "OSRM"}:
+                raise ValueError("OSRM desactivado")
             route_data = get_route_osrm(origin_coords, destination_coords)
             method = "OSRM"
 
@@ -178,6 +181,8 @@ def get_route(origin_zone: str, destination_zones: list[str]) -> dict:
                 if not origin_coords or not destination_coords:
                     raise ValueError("Zona sin coordenadas configuradas")
 
+                if provider not in {"AUTO", "ORS", "OPENROUTESERVICE"}:
+                    raise ValueError("ORS desactivado")
                 route_data = get_route_openrouteservice(origin_coords, destination_coords)
                 method = "OPENROUTESERVICE"
 

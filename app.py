@@ -152,13 +152,14 @@ def api_request(
     - Streamlit NO guarda directamente en SQLite.
     - Streamlit solo consume endpoints del backend.
     """
-    base_url = st.session_state.get("api_base_url", API_BASE_URL_DEFAULT).rstrip("/")
+    base_url = API_BASE_URL_DEFAULT.rstrip("/")
     url = f"{base_url}{endpoint}"
 
     try:
         response = requests.request(
             method=method.upper(),
             url=url,
+            headers={"X-API-Key": os.getenv("LOGISTIA_API_KEY", "")},
             json=payload if method.upper() != "GET" else None,
             timeout=timeout,
         )
@@ -199,33 +200,8 @@ def api_request(
 # ============================================================
 
 def get_inventory_from_db() -> tuple[list[dict[str, Any]], str | None]:
-    import sqlite3
-
-    try:
-        conn = sqlite3.connect("data/logistiai.db")
-        conn.row_factory = sqlite3.Row
-        cursor = conn.cursor()
-
-        cursor.execute("""
-        SELECT
-            p.id,
-            p.nombre,
-            p.categoria,
-            i.stock,
-            i.stock_minimo
-        FROM inventario i
-        JOIN productos p
-            ON p.id = i.producto_id
-        ORDER BY p.nombre
-        """)
-
-        rows = [dict(row) for row in cursor.fetchall()]
-        conn.close()
-
-        return rows, None
-
-    except Exception as e:
-        return [], str(e)
+    result, error = api_request("GET", "/api/inventory")
+    return (result or {}).get("inventory", []), error
 
 
 # ============================================================
@@ -512,12 +488,7 @@ def render_sidebar() -> None:
                 with st.expander("Ver respuesta técnica"):
                     st.json(data)
 
-        with st.expander("Configuración de conexión"):
-            st.text_input(
-                "URL base del backend",
-                key="api_base_url",
-                help="URL local o remota del backend de LogistiAI.",
-            )
+        st.caption("API: " + API_BASE_URL_DEFAULT)
 
         st.divider()
         st.caption(
@@ -623,7 +594,7 @@ def render_order_registration() -> None:
             return
 
         payload = {"message": message.strip()}
-        data, error = api_request("POST", "/api/orders", payload=payload, timeout=30)
+        data, error = api_request("POST", "/api/orders", payload=payload, timeout=45)
 
         if error:
             st.error(error)
