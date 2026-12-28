@@ -29,7 +29,7 @@
         0
       ],
       "parameters": {
-        "jsCode": "// Drop non-text updates, groups, channels, bot senders and invalid IDs.\nreturn $input.all().flatMap(({json:u}) => {\n  const m = u.message;\n  if (!m || m.chat?.type !== 'private' || m.from?.is_bot ||\n      typeof m.text !== 'string' || !m.text.trim() || m.text.length > 2000 ||\n      !Number.isSafeInteger(u.update_id) || !Number.isSafeInteger(m.from?.id) ||\n      m.from?.id !== m.chat?.id) return [];\n  return [{json:{update_id:u.update_id,sender_id:String(m.from.id),\n    chat_id:String(m.chat.id),chat_type:'private',text:m.text.trim()}}];\n});"
+        "jsCode": "// Drop non-text updates, groups, channels, bot senders and invalid IDs.\nreturn $input.all().flatMap(({json:u}, index) => {\n  const m = u.message;\n  if (!m || m.chat?.type !== 'private' || m.from?.is_bot ||\n      typeof m.text !== 'string' || !m.text.trim() || m.text.length > 2000 ||\n      !Number.isSafeInteger(u.update_id) || u.update_id < 0 ||\n      !Number.isSafeInteger(m.from?.id) || m.from.id <= 0 ||\n      m.from?.id !== m.chat?.id) return [];\n  return [{json:{update_id:u.update_id,sender_id:String(m.from.id),\n    chat_id:String(m.chat.id),chat_type:'private',text:m.text.trim()},pairedItem:{item:index}}];\n});"
       }
     },
     {

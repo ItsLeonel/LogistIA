@@ -3,6 +3,7 @@ on:
   push:
     branches: [main, develop, "feature/**"]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -14,7 +15,11 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m compileall -q app app.py seed_db.py
       - run: python -m unittest discover -s tests -p test_portfolio.py -v
+      - run: node --test tests/workflow_nodes.test.cjs
       - run: python scripts/generate_workflows.py && git diff --exit-code -- n8n

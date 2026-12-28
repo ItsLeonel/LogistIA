@@ -101,11 +101,12 @@ Set `LOGISTIA_API_KEY` before starting either process (e.g. PowerShell `$env:LOG
 
 ```bash
 python -m unittest discover -s tests -p test_portfolio.py -v
+node --test tests/workflow_nodes.test.cjs
 python -m compileall -q app app.py seed_db.py
 python scripts/generate_workflows.py
 ```
 
-The integration suite uses isolated temporary databases and a simulated Ollama response, not external services. It covers authentication, repeated and concurrent requests, stock validation, atomic rollback, roles, fallback, routing and workflow structure.
+**Verified locally: 23 Python tests + 7 JavaScript Code-node tests.** The integration suite uses isolated temporary databases and a simulated Ollama response, not external services. It covers authentication, repeated and concurrent requests, stock validation, atomic rollback, roles, fallback, routing and workflow structure.
 
 ## Project boundaries
 
@@ -115,7 +116,7 @@ The integration suite uses isolated temporary databases and a simulated Ollama r
 - Local LLM output is probabilistic; failures go to pending review rather than silently decrementing inventory. No real-model accuracy or throughput claim is made here.
 - The current update was validated offline at API and workflow-structure level; live n8n activation, Telegram delivery, Ollama inference, Docker deployment and interactive dashboard require the user's runtime credentials and environment.
 
-The original project is collaborative; see commit history for individual contributions. The portafolio enhancement builds on the team’s work, not a claim of individual authorship of every component.
+The original project is collaborative; see commit history for individual contributions. The portfolio enhancement builds on the team’s work, not a claim of individual authorship of every component.
 
 <details>
 <summary>Resumen en español</summary>

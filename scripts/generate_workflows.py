@@ -32,14 +32,15 @@ def http(name, pos, path, method="GET"):
 
 
 NORMALIZE = """// Drop non-text updates, groups, channels, bot senders and invalid IDs.
-return $input.all().flatMap(({json:u}) => {
+return $input.all().flatMap(({json:u}, index) => {
   const m = u.message;
   if (!m || m.chat?.type !== 'private' || m.from?.is_bot ||
       typeof m.text !== 'string' || !m.text.trim() || m.text.length > 2000 ||
-      !Number.isSafeInteger(u.update_id) || !Number.isSafeInteger(m.from?.id) ||
+      !Number.isSafeInteger(u.update_id) || u.update_id < 0 ||
+      !Number.isSafeInteger(m.from?.id) || m.from.id <= 0 ||
       m.from?.id !== m.chat?.id) return [];
   return [{json:{update_id:u.update_id,sender_id:String(m.from.id),
-    chat_id:String(m.chat.id),chat_type:'private',text:m.text.trim()}}];
+    chat_id:String(m.chat.id),chat_type:'private',text:m.text.trim()},pairedItem:{item:index}}];
 });"""
 telegram = workflow("LogistIA | Telegram order intake", [
     node("Telegram Trigger", "telegramTrigger", 1.2, [0,0], {"updates":["message"],"additionalFields":{}},
